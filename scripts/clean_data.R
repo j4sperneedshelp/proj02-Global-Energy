@@ -24,12 +24,21 @@ STANFORD_4_3_12 <- read_csv(here::here(paste0(finput, "fig_4.3.12.csv")))
 
 
 # -- Datasets Manipulation --
+COUNTRIES <- c("United States", "France", "Germany", "Poland")
+
 # [IEA]
 # select and update columns
 IEA_WEB <- IEA_WEB %>%
-  select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`)) %>%
-  mutate(across(`1971`:`2023`, 
-                ~ coalesce(suppressWarnings(as.numeric(.x)), 0)))
+  select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`), -c(`1971`:`2000`)) %>%
+  mutate(across(`2001`:`2023`, 
+                ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+  rename(
+    country = Country,
+    product = Product,
+    flow = Flow
+  ) %>%
+  filter(country %in% COUNTRIES)
+
 
 # [Our World Bank]
 # select and rename columns
