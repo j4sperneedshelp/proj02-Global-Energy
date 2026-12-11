@@ -26,12 +26,11 @@ STANFORD_4_3_12 <- read_csv(here::here(paste0(finput, "fig_4.3.12.csv")))
 # -- Datasets Manipulation --
 COUNTRIES <- c("United States", "France", "Germany", "Poland")
 
+
 # [IEA]
 # select and update columns
 IEA_WEB <- IEA_WEB %>%
   select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`), -c(`1971`:`2000`)) %>%
-  mutate(across(`2001`:`2023`, 
-                ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
   rename(
     country = Country,
     product = Product,
@@ -39,6 +38,16 @@ IEA_WEB <- IEA_WEB %>%
   ) %>%
   filter(country %in% COUNTRIES)
 
+# select, update, and pivot columns
+IEA_WEB <- IEA_WEB %>%
+  mutate(across(`2001`:`2023`, 
+                ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+  pivot_longer(
+    cols = `2001`:`2023`,
+    names_to = "year",
+    values_to = "flow_value"
+  )
+  
 
 # [Our World Bank]
 # select and rename columns
@@ -54,10 +63,15 @@ OWB_WDI <- OWB_WDI %>%
     .cols = `2001 [YR2001]`:`2025 [YR2025]`
   )
 
-# select and update columns
+# select, update, and pivot columns
 OWB_WDI <- OWB_WDI %>%
-  mutate(across(`2001`:`2025`, 
-                ~ coalesce(suppressWarnings(as.numeric(.x)), 0)))
+  mutate(across(`2001`:`2025`,
+                  ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+  pivot_longer(
+    cols = `2001`:`2025`,
+    names_to = "year",
+    values_to = "series_value"
+  )
 
 
 # [OECD]
