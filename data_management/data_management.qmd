@@ -176,5 +176,36 @@ write_csv(STANFORD_DIFFUSION, here::here(paste0(foutput, "cleaned-STANFORD_DIFFU
 write_csv(STANFORD, here::here(paste0(foutput, "cleaned-STANFORD.csv")))
 ```
 
+# Join Data
+```{r}
+# create a map for countries to codes to ensure consistency
+country_map <- tibble(
+  country = c("United States", "France", "Germany", "Poland"),
+  code = c("USA", "FRA", "DEU", "POL")
+)
+
+# pivot GDP data to long format
+GDP <- OWB_WDI %>%
+  filter(code %in% country_map$code, series == "GDP (current US$)") %>%
+  select(country, code, `2001`:`2025`) %>%
+  pivot_longer(cols = `2001`:`2025`, names_to = "year", values_to = "GDP") %>%
+  mutate(year = as.integer(year), GDP = as.numeric(GDP))
+
+# pivot energy data to long format
+ENERGY <- IEA_WEB %>%
+  filter(Country %in% country_map$country) %>%
+  pivot_longer(cols = matches("^\\d{4}$"), names_to = "year", values_to = "energy") %>%
+  mutate(year = as.integer(year),energy = as.numeric(energy)) %>%
+  mutate(energy_variable = paste(Product, Flow, sep = "_")) %>%
+  select(Country, year, energy_variable, energy) %>%
+  pivot_wider(names_from = energy_variable, values_from = energy) %>%
+  rename(country = Country)
+
+# prepare OECD dataset
+TECH <- OECD_STAN %>%
+  filter(country %in% country_map$country, activity == "Computer programming, consultancy, and information service activities", measure == "Output", freq == "Annual", price_base == "Current prices") %>%
+  transmute(country, year = as.integer(year), Tech_Output = as.numeric(obs), Tech_Unit = unit_of_measure) %>%
+  left_join(country_map, by = "country")
+```
 
 
