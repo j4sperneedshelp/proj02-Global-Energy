@@ -1,12 +1,16 @@
 # -- Libraries -- 
 library(tidyverse)
 library(readxl)
+library(fs)
 
 
 # -- Datasets --
 # folders
 finput  <- "data/raw/"
-foutput <- "data/"
+foutput_clean <- "data/clean/"
+foutput_final <- "data/"
+
+dir_create(here::here("data/clean/"))
 
 # load datasets
 IEA_WEB   <- read_xlsx(here::here(paste0(finput, "IEA_WEB.xlsx")), 
@@ -23,31 +27,32 @@ STANFORD_4_2_12 <- read_csv(here::here(paste0(finput, "fig_4.2.12.csv")))
 STANFORD_4_3_12 <- read_csv(here::here(paste0(finput, "fig_4.3.12.csv")))
 
 
+
 # -- Datasets Manipulation --
 COUNTRIES <- c("United States", "France", "Germany", "Poland")
-
+CODES <- c("USA", "FRA", "DEU", "POL")
 
 # [IEA]
 # select and update columns
 IEA_WEB <- IEA_WEB %>%
   select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`), -c(`1971`:`2000`)) %>%
   rename(
-    country = Country,
-    product = Product,
-    flow = Flow
+    country = `Country`,
+    product = `Product`,
+    flow = `Flow`
   ) %>%
   filter(country %in% COUNTRIES)
 
 # select, update, and pivot columns
 IEA_WEB <- IEA_WEB %>%
   mutate(across(`2001`:`2023`, 
-                ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+                ~ coalesce(as.numeric(.x), 0))) %>%
   pivot_longer(
     cols = `2001`:`2023`,
     names_to = "year",
     values_to = "flow_value"
   )
-  
+
 
 # [Our World Bank]
 # select and rename columns
@@ -66,7 +71,7 @@ OWB_WDI <- OWB_WDI %>%
 # select, update, and pivot columns
 OWB_WDI <- OWB_WDI %>%
   mutate(across(`2001`:`2025`,
-                  ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+                  ~ coalesce(as.numeric(.x), 0))) %>%
   pivot_longer(
     cols = `2001`:`2025`,
     names_to = "year",
@@ -132,7 +137,7 @@ STANFORD_DIFFUSION <- STANFORD_4_2_12 %>%
 # update and rename columns
 STANFORD_DIFFUSION <- STANFORD_DIFFUSION %>%
   mutate(across(`H1 2025 AI Diffusion`:`H2 2025 AI Diffusion`,
-                ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+                ~ coalesce(as.numeric(.x), 0))) %>%
   rename(
     total_funding_billions = `Total Investment (in Billions of U.S. Dollars)`,
     country = `Country`,
@@ -146,10 +151,35 @@ STANFORD <- STANFORD_INVEST %>%
   left_join(STANFORD_DIFFUSION, by = "region")
 
 
+# [GDP, ENERGY, TECH]
+GDP <- OWB_WDI %>%
+  filter(code %in% CODES, series == "GDP (current US$)") %>%
+  select(country, code, year)
+
+
+
 # -- Save Data --
-write_csv(IEA_WEB, here::here(paste0(foutput, "cleaned-IEA_WEB.csv")))
-write_csv(OWB_WDI, here::here(paste0(foutput, "cleaned-OWB_WDI.csv")))
-write_csv(OECD_STAN, here::here(paste0(foutput, "cleaned-OECD_STAN.csv")))
-write_csv(STANFORD_INVEST, here::here(paste0(foutput, "cleaned-STANFORD_INVEST.csv")))
-write_csv(STANFORD_DIFFUSION, here::here(paste0(foutput, "cleaned-STANFORD_DIFFUSION.csv")))
-write_csv(STANFORD, here::here(paste0(foutput, "cleaned-STANFORD.csv")))
+# create final datasets
+GDP <- OWB_WDI %>%
+  filter(code %in% CODES, series == "GDP (current US$)")
+  
+ENERGY <- IEA_WEB %>%
+  filter(country %in% COUNTRIES)
+
+TECH <- OECD_STAN %>%
+  filter(country %in% COUNTRIES, 
+         activity == "Computer programming, consultancy, and information service activities", 
+         measure == "Output", freq == "Annual", price_base == "Current prices") %>%
+  select(-c(measure, price_base, unit_of_measure))
+
+# save data
+write_csv(GDP, here::here(paste0(foutput_final, "gdp.csv")))
+write_csv(ENERGY, here::here(paste0(foutput_final, "energy.csv")))
+write_csv(TECH, here::here(paste0(foutput_final, "tech.csv")))
+
+write_csv(IEA_WEB, here::here(paste0(foutput_clean, "cleaned-IEA_WEB.csv")))
+write_csv(OWB_WDI, here::here(paste0(foutput_clean, "cleaned-OWB_WDI.csv")))
+write_csv(OECD_STAN, here::here(paste0(foutput_clean, "cleaned-OECD_STAN.csv")))
+write_csv(STANFORD_INVEST, here::here(paste0(foutput_clean, "cleaned-STANFORD_INVEST.csv")))
+write_csv(STANFORD_DIFFUSION, here::here(paste0(foutput_clean, "cleaned-STANFORD_DIFFUSION.csv")))
+write_csv(STANFORD, here::here(paste0(foutput_clean, "cleaned-STANFORD.csv")))
