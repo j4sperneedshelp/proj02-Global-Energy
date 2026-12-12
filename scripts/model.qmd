@@ -2,7 +2,7 @@
 title: "Model & Data"
 author: "Tristen Hale, Jasper Eerkens"
 date: today
-format: html
+format: pdf
 execute:
   warning: false
   message: false
@@ -140,21 +140,51 @@ model_log_fit_aug <- augment(model_log_fit$fit, new_data = test_data_log)
 tidy(model_fit)
 tidy(model_log_fit)
 
+# actual vs. predicted
 model_fit_aug %>%
-  ggplot(aes(x = .fitted, y = .resid)) +
+  ggplot(aes(x = series_value, y = .resid)) +
     geom_point(alpha = 0.3) + 
     geom_smooth(col = "blue") + 
     theme_bw() + 
     geom_hline(yintercept = 0, color = "red", lty = "dashed") +
-    labs(x = "Predicted GDP (USD)", y = "Residuals")
+    labs(
+      title = "Actual vs. Residual",
+      x = "Actual GDP (USD)", 
+      y = "Residual GDP (USD)")
 
 model_log_fit_aug %>%
-  ggplot(aes(x = .fitted, y = .resid)) +
+  ggplot(aes(x = series_value, y = .resid)) +
     geom_point(alpha = 0.3) + 
     geom_smooth(col = "blue") + 
     theme_bw() + 
     geom_hline(yintercept = 0, color = "red", lty = "dashed") +
-    labs(x = "Predicted GDP (USD)", y = "Residuals")
+    labs(
+      title = "Actual vs. Residual (log)",
+      x = "Actual GDP (USD)", 
+      y = "Residual GDP (USD)")
+
+# actual vs. fitted
+model_fit_aug %>%
+  ggplot(aes(x = series_value, y = .fitted)) +
+    geom_point(alpha = 0.3) + 
+    geom_smooth(col = "blue") + 
+    theme_bw() + 
+    geom_abline(slope = 1, intercept = 0, color = "red", lty = "dashed") +
+    labs(
+      title = "Actual vs. Fitted",
+      x = "Actual GDP (USD)", 
+      y = "Fitted GDP (USD)")
+
+model_log_fit_aug %>%
+  ggplot(aes(x = exp(series_value), y = exp(.fitted))) +
+    geom_point(alpha = 0.3) + 
+    geom_smooth(col = "blue") + 
+    theme_bw() + 
+    geom_abline(slope = 1, intercept = 0, color = "red", lty = "dashed") +
+    labs(
+      title = "Actual vs. Fitted (log)",
+      x = "Actual GDP (USD)", 
+      y = "Fitted GDP (USD)")
 ```
 
 ### R Squared
@@ -169,7 +199,11 @@ glance(model_fit)$adj.r.squared
 glance(model_log_fit)$adj.r.squared
 ```
 
-
+### Autocorrelation
+```{r}
+acf(model_fit_aug$.resid, na.action = na.pass)
+acf(model_log_fit_aug$.resid, na.action = na.pass)
+```
 
 
 
