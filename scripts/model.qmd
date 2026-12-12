@@ -1,0 +1,178 @@
+---
+title: "Model & Data"
+author: "Tristen Hale, Jasper Eerkens"
+date: today
+format: html
+execute:
+  warning: false
+  message: false
+  error: false
+---
+
+
+# Setup
+```{r}
+library(tidyverse)
+library(tidymodels)
+```
+
+
+# Data
+### Load & Wrangle
+```{r}
+# folders
+finput  <- "data/"
+
+# load datasets
+GDP    <- read_csv(here::here(paste0(finput, "gdp.csv")))
+ENERGY <- read_csv(here::here(paste0(finput, "energy.csv")))
+TECH   <- read_csv(here::here(paste0(finput, "tech.csv")))
+
+# data frames
+PRODUCTION <- ENERGY %>%
+  filter(flow == "Production (PJ)" & product == "Total")
+
+df <- left_join(PRODUCTION, GDP, by = join_by(country, year))
+
+lagged_df <- df %>%
+    group_by(country) %>%
+    arrange(year, .by_group = TRUE) %>%
+    mutate(
+        flow_lag1 = lag(flow_value, n = 1),
+        flow_lag2 = lag(flow_value, n = 2),
+        flow_lag3 = lag(flow_value, n = 3)
+    ) %>%
+    ungroup() %>%
+    drop_na(series_value, flow_value, flow_lag1, flow_lag2, flow_lag3)
+
+lagged_df_log <- df %>%
+    group_by(country) %>%
+    arrange(year, .by_group = TRUE) %>%
+    mutate(
+        series_value = log(series_value), 
+        flow_value   = log(flow_value),
+        flow_lag1 = lag(flow_value, n = 1),
+        flow_lag2 = lag(flow_value, n = 2),
+        flow_lag3 = lag(flow_value, n = 3)
+    ) %>%
+    ungroup() %>%
+    drop_na(series_value, flow_value, flow_lag1, flow_lag2, flow_lag3)
+```
+
+### Correlation
+```{r}
+cor(df$flow_value, df$series_value)
+```
+
+### Model Data
+```{r}
+# model data
+train_data <- lagged_df %>% filter(year < 2016)
+test_data  <- lagged_df %>% filter(year >= 2016)
+train_data_log <- lagged_df_log %>% filter(year < 2016)
+test_data_log  <- lagged_df_log %>% filter(year >= 2016)
+```
+
+
+# Data Graphs
+### Regular
+```{r}
+df %>% 
+  ggplot(mapping = aes(x = year, y = series_value, color = country)) +
+  geom_smooth(alpha = 0.5) +
+  labs(
+      title = "Yearly GDP",
+      y = "GDP (current US)",
+      x = "Year"
+    )
+
+df %>% 
+  ggplot(mapping = aes(x = year, y = flow_value, color = country)) +
+  geom_smooth(alpha = 0.5) +
+  labs(
+      title = "Yearly Energy Production",
+      y = "Production (PJ)",
+      x = "Year"
+    )
+```
+
+### Log
+```{r}
+df %>% 
+  ggplot(mapping = aes(x = year, y = log(series_value), color = country)) +
+  geom_smooth(alpha = 0.5) +
+  labs(
+      title = "Yearly GDP (log)",
+      y = "GDP (current US)",
+      x = "Year"
+    )
+
+df %>% 
+  ggplot(mapping = aes(x = year, y = log(flow_value), color = country)) +
+  geom_smooth(alpha = 0.5) +
+  labs(
+      title = "Yearly Energy Production (log)",
+      y = "Production (PJ)",
+      x = "Year"
+    )
+```
+
+
+# Model
+### Fitting
+```{r}
+model_fit <- linear_reg() %>%
+    set_engine("lm") %>%
+    fit(series_value ~ flow_value + flow_lag1 + flow_lag2 + flow_lag3, 
+        data = train_data)
+
+model_log_fit <- linear_reg() %>%
+    set_engine("lm") %>%
+    fit(series_value ~ flow_value + flow_lag1 + flow_lag2 + flow_lag3, 
+        data = train_data_log)
+
+model_fit_aug <- augment(model_fit$fit, new_data = test_data)
+model_log_fit_aug <- augment(model_log_fit$fit, new_data = test_data_log)
+```
+
+### Output
+```{r}
+tidy(model_fit)
+tidy(model_log_fit)
+
+model_fit_aug %>%
+  ggplot(aes(x = .fitted, y = .resid)) +
+    geom_point(alpha = 0.3) + 
+    geom_smooth(col = "blue") + 
+    theme_bw() + 
+    geom_hline(yintercept = 0, color = "red", lty = "dashed") +
+    labs(x = "Predicted GDP (USD)", y = "Residuals")
+
+model_log_fit_aug %>%
+  ggplot(aes(x = .fitted, y = .resid)) +
+    geom_point(alpha = 0.3) + 
+    geom_smooth(col = "blue") + 
+    theme_bw() + 
+    geom_hline(yintercept = 0, color = "red", lty = "dashed") +
+    labs(x = "Predicted GDP (USD)", y = "Residuals")
+```
+
+### R Squared
+```{r}
+glance(model_fit)$r.squared
+glance(model_log_fit)$r.squared
+```
+
+### Adjusted R Squared
+```{r}
+glance(model_fit)$adj.r.squared
+glance(model_log_fit)$adj.r.squared
+```
+
+
+
+
+
+
+
+
