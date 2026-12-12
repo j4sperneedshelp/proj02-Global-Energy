@@ -1,0 +1,81 @@
+---
+title: "Basic Plots"
+author: "Tristen Hale, Jasper Eerkens"
+date: today
+format: pdf
+execute:
+  warning: false
+  message: false
+  error: false
+---
+
+``` {r}
+# load libraries
+library(tidyverse)
+library(here)
+```
+
+```{r}
+# read data
+GDP <- read_csv(here("data/gdp.csv"))
+ENERGY <- read_csv(here("data/energy.csv"))
+TECH <- read_csv(here("data/tech.csv"))
+STANFORD_INVEST <- read_csv(here("data/clean/cleaned-STANFORD_INVEST.csv"))
+```
+
+```{r}
+# GDP by country over time
+GDP %>%
+  ggplot(aes(x = as.integer(year), y = series_value, color = country)) +
+  geom_line() +
+  labs(
+    title = "GDP Over Time by Country",
+    x = "Year",
+    y = "GDP (Current US$)",
+    color = "Country"
+  )
+```
+```{r}
+# total energy consumption over time
+ENERGY %>%
+  filter(product == "Total", flow == "Total final consumption (PJ)") %>%
+  ggplot(aes(x = as.integer(year), y = flow_value, color = country)) +
+  geom_line() +
+  labs(
+    title = "Total Energy Consumption Over Time by Country",
+    x = "Year",
+    y = "Energy (PJ)",
+    color = "Country"
+  )
+```
+
+```{r}
+# AI investment over time
+STANFORD_INVEST %>%
+  filter(region %in% c("United States", "Europe")) %>%
+  ggplot(aes(x = as.integer(year), y = total_funding_billions, color = region)) +
+  geom_line() +
+  labs(
+    title = "AI Investment Over Time by Region",
+    x = "Year",
+    y = "Investment (Billions USD)",
+    color = "Region"
+  )
+```
+
+```{r}
+# add GDP of European countries and compare to US GDP on same time scale as AI investment data
+GDP %>%
+  filter(year >= 2013, year <= 2025) %>%
+  mutate(country = if_else(country %in% c("France", "Germany", "Poland"), "Europe", country)) %>%
+  group_by(country, year) %>%
+  summarise(series_value = sum(series_value, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x = as.integer(year), y = series_value, color = country)) +
+  geom_line() +
+  labs(
+    title = "GDP Over Time By Region",
+    x = "Year",
+    y = "GDP (Current US$)",
+    color = "Region"
+  )
+```
