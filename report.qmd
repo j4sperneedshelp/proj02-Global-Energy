@@ -14,6 +14,7 @@ execute:
 # load libraries & datasets
 library(tidyverse)
 library(here)
+library(gtsummary)
 
 GDP <- read_csv(here("data/gdp.csv"))
 ENERGY <- read_csv(here("data/energy.csv"))
@@ -85,6 +86,7 @@ After being individually prepared, each dataset was filtered to retain only the 
 The cleaned WBG, IEA, and `STANFORD_INVEST` dataframes were saved as the `GDP`, `ENERGY`, and `TECH` dataframes respectively. The `GDP` and `ENERGY` dataframes were combined (left join) based on country, region, and year. The `TECH` dataframe was also combined (left join) based on region and year. All of the cleaned datasets were then saved to a CSV format. 
 
 
+
 # Results
 Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
 
@@ -94,46 +96,63 @@ Across this section, include at least one tbl_summary table, nicely formatted (n
 
 - Model: at least one model (simple linear, multiple linear, or logistic) that addresses your research question. Interpret the results, and evaluate how well the model fits, for example with R-squared, residual plots, or performance on data you held out from fitting.
 
+### Univariate Summaries
+
+#### tbl_summary
+Shown below is a tbl_summary, which shows the median and interquartile range of our GDP, Energy Production, and Technology Investment variables.
+
 ```{r}
-# GDP by country over time
-GDP %>%
-  group_by(region, year) %>%
-  summarise(series_value = sum(series_value, na.rm = TRUE), .groups = "drop") %>%
-  ggplot(aes(x = as.integer(year), y = series_value, color = region)) +
-  geom_line() +
-  labs(
-    title = "GDP Over Time by Region",
-    x = "Year",
-    y = "GDP (Current US$)",
-    color = "Region"
-  )
-
-# AI investment over time
-TECH %>%
-  filter(region %in% c("United States", "Europe")) %>%
-  ggplot(aes(x = as.integer(year), y = total_funding_billions, color = region)) +
-  geom_line() +
-  labs(
-    title = "AI Investment Over Time by Region",
-    x = "Year",
-    y = "Investment (Billions USD)",
-    color = "Region"
-  )
-
-# total energy consumption over time
-ENERGY %>%
-  filter(product == "Total", flow == "Total final consumption (PJ)") %>%
-  group_by(region, year) %>%
-  summarise(flow_value = sum(flow_value, na.rm = TRUE), .groups = "drop") %>%
-  ggplot(aes(x = as.integer(year), y = flow_value, color = region)) +
-  geom_line() +
-  labs(
-    title = "Total Energy Consumption Over Time by Region",
-    x = "Year",
-    y = "Energy (PJ)",
-    color = "Region"
+# tbl_summary
+df %>%
+  select(series_value, flow_value, total_funding_billions) %>%
+  tbl_summary(
+    label = list(
+      series_value ~ "GDP (current US$)",
+      flow_value ~ "Energy Production (PJ)",
+      total_funding_billions ~ "Technology Investment (billions US$)"
+    ),
+    statistic = all_continuous() ~ "{median}, ({p25}, {p75})"
   )
 ```
+The median GDP is around $457 billion, with the interquartile range for GDP being between \$155 billion and \$1.17 trillion. This suggests a large variation in our observed GDP values.
+
+The median for energy production is 743 PJ, with the interquartile range being between 226 and 2,631 PJ. This shows us that energy production also has a large amount of variation in our observed values.
+
+Finally, the median for technology investment is around $3 billion, with the interquartile range being between \$1.2 billion and \$12.1 billion. The upper quartile value being substantially higher than the median suggests the distribution of the data is heavily skewed to the right.
+
+#### Histograms
+Shown below are histograms of the three variables included in the tbl_summary.
+
+```{r}
+#histograms of key variables
+df %>%
+  ggplot(aes(x = series_value)) +
+  geom_histogram(bins = 30, fill = "steelblue", color = "white") +
+  labs(
+    title = "Distribution of GDP",
+    x = "GDP (current US$)",
+    y = "Frequency"
+  )
+
+df %>%
+  ggplot(aes(x = flow_value)) +
+  geom_histogram(bins = 30, fill = "darkgreen", color = "white") +
+  labs(
+    title = "Distribution of Energy Production",
+    x = "Energy Production (PJ)",
+    y = "Frequency"
+  )
+
+df %>%
+  ggplot(aes(x = total_funding_billions)) +
+  geom_histogram(bins = 30, fill = "purple", color = "white") +
+  labs(
+    title = "Distribution of Technology Investment",
+    x = "Technology Investment (billions US$)",
+    y = "Frequency"
+  )
+```
+All three of the histograms appear to be heavily skewed to the right. In the GDP and Energy histograms, there appear to be two "classes" of observations, with many appearing towards the left side of the plot, and a few appearing on the right side, with a large gap between the groups. The Technology Investment plot does not share this exact pattern. While there the majority of observations do fall on the left side of the plot, the middle and right of the plot show relatively evenly spread observations.
 
 # Conclusions
 
