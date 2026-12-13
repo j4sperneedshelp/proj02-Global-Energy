@@ -68,9 +68,6 @@ get_region <- function(country) {
 
 ## 1. IEA
 ```{r}
-IEA_WEB   <- read_xlsx(here::here(paste0(finput, "IEA_WEB.xlsx")), 
-                       sheet = "TimeSeries_1971-2024", skip = 1)
-
 # select and update columns
 IEA_WEB <- IEA_WEB %>%
   select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`)) %>%
@@ -101,8 +98,6 @@ IEA_WEB %>%
 
 ## 2. World Bank Group
 ```{r}
-WBG_WDI   <- read_csv(here::here(paste0(finput, "WBG_WDI.csv")))
-
 # select and rename columns
 WBG_WDI <- WBG_WDI %>%
   select(-`Series Code`) %>%
