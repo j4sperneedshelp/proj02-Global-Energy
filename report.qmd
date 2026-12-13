@@ -18,7 +18,12 @@ library(here)
 GDP <- read_csv(here("data/gdp.csv"))
 ENERGY <- read_csv(here("data/energy.csv"))
 TECH <- read_csv(here("data/tech.csv"))
-STANFORD_INVEST <- read_csv(here("data/clean/cleaned-STANFORD_INVEST.csv"))
+
+# data frames
+df <- left_join(ENERGY, GDP, by = join_by(country, region, year)) %>%
+  left_join(TECH, by = join_by(region, year)) %>%
+  filter(product == "Total" & flow == "Production (PJ)") %>%
+  drop_na()
 ```
 
 # Introduction
@@ -104,7 +109,7 @@ GDP %>%
   )
 
 # AI investment over time
-STANFORD_INVEST %>%
+TECH %>%
   filter(region %in% c("United States", "Europe")) %>%
   ggplot(aes(x = as.integer(year), y = total_funding_billions, color = region)) +
   geom_line() +
