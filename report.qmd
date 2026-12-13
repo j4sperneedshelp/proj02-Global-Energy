@@ -131,7 +131,6 @@ After being individually prepared, each dataset was filtered to retain only the 
 The cleaned WBG, IEA, and `STANFORD_INVEST` dataframes were saved as the `GDP`, `ENERGY`, and `TECH` dataframes respectively. The `GDP` and `ENERGY` dataframes were combined (left join) based on country, region, and year. The `TECH` dataframe was also combined (left join) based on region and year. All of the cleaned datasets were then saved to a CSV format. 
 
 
-
 # Results
 Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
 
@@ -142,7 +141,6 @@ Across this section, include at least one tbl_summary table, nicely formatted (n
 - Model: at least one model (simple linear, multiple linear, or logistic) that addresses your research question. Interpret the results, and evaluate how well the model fits, for example with R-squared, residual plots, or performance on data you held out from fitting.
 
 ### Univariate Summaries
-
 #### tbl_summary
 Shown below is a tbl_summary, which shows the median and interquartile range of our GDP, Energy Production, and Technology Investment variables.
 
@@ -157,6 +155,10 @@ df %>%
       total_funding_billions ~ "Technology Investment (billions US$)"
     ),
     statistic = all_continuous() ~ "{median}, ({p25}, {p75})"
+  ) %>%
+  as_kable_extra(
+    longtable = FALSE,
+    booktabs = TRUE
   )
 ```
 
@@ -198,9 +200,46 @@ df %>%
     y = "Frequency"
   )
 ```
+
 All three of the histograms appear to be heavily skewed to the right. In the GDP and Energy histograms, there appear to be two "classes" of observations, with many appearing towards the left side of the plot, and a few appearing on the right side, with a large gap between the groups. The Technology Investment plot does not share this exact pattern. While there the majority of observations do fall on the left side of the plot, the middle and right of the plot show relatively evenly spread observations.
 
-### Model Fitting
+### Bivariate Comparisons
+Shown below are plots of how our response variable (GDP) relates to our predictors (Energy Production, Technology Investment).
+
+```{r}
+#plot GDP vs Energy
+ggplot(df, aes(x = flow_value, y = series_value)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "GDP vs. Energy Production",
+    x = "Energy Production (PJ)",
+    y = "GDP (Current US$)"
+  )
+#calc correlation
+cor(df$series_value, df$flow_value)
+```
+
+The above plot shows that there appears to be a very strong positive linear relationship between GDP and energy production. The correlation coefficient of 0.9742621 confirms the strength of this reletionship. As with the histograms, there appear to be two clusters of observations, with the majority being in the bottom left corner of the plot and a the remaining few being in the top right corner of the plot, with a large gap between the clusters.
+
+```{r}
+#plot GDP vs Tech Investment
+ggplot(df, aes(x = total_funding_billions, y = series_value)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "GDP vs. Technology Investment",
+    x = "Technology Investment (billions US$)",
+    y = "GDP (Current US$)"
+  )
+#calc correlation
+cor(df$series_value, df$total_funding_billions)
+```
+
+The plot of GDP versus Technology Investment shows that there is a positive relationship between between an observation's GDP and Technology Investment values, but the correlation coefficient of 0.6445466 tells us that it is not nearly as strong as the relationship between GDP and Energy Production. Interestingly, almost all of the observations that do not appear in the bottom left of the plot are significantly above the fitted trend line, meaning the linear trend line systematically underestimates an observation's GDP based on Technology Investment if that observation's GDP is above a certain threshold.
+
+### Model
+#### Fitting
 ```{r}
 # model form
 mform <- series_value ~ 
@@ -247,7 +286,7 @@ mfit_aug_log %>%
     )
 ```
 
-### Model Residuals
+#### Residuals
 ```{r}
 mfit_aug_log %>%
   ggplot(aes(x = .std.resid)) +
@@ -263,7 +302,7 @@ mfit_aug_log %>%
   )
 ```
 
-### R Squared & Adjusted R Squared
+#### R Squared & Adjusted R Squared
 ```{r}
 r_sqr <- glance(mfit_log)$r.squared
 adj_r_sqr <- glance(mfit_log)$adj.r.squared
@@ -271,11 +310,12 @@ adj_r_sqr <- glance(mfit_log)$adj.r.squared
 
 The model's $R^2$ is `r r_sqr` and the $Adjusted$ $R^2$ is `r adj_r_sqr`. 
 
-### Error
+#### Error
 ```{r}
 rmse_err <- rmse(mfit_aug_log_test, truth = series_value, estimate = .fitted)
 mae_err <- mae(mfit_aug_log_test, truth = series_value, estimate = .fitted)
 ```
+
 From testing, the model's error from RMSE is `r rmse_err` and the model's error from MAE is `r mae_err`. 
 
 
