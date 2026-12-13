@@ -131,18 +131,6 @@ After being individually prepared, each dataset was filtered to retain only the 
 The cleaned WBG, IEA, and `STANFORD_INVEST` dataframes were saved as the `GDP`, `ENERGY`, and `TECH` dataframes respectively. The `GDP` and `ENERGY` dataframes were combined (left join) based on country, region, and year. The `TECH` dataframe was also combined (left join) based on region and year. All of the cleaned datasets were then saved to a CSV format. 
 
 
-# Analysis Methods
-The following methods were used...
-
-### Correlation
-```{r}
-cor_flow <- cor(df$series_value,df$flow_value)
-cor_invest <- cor(df$series_value,df$total_funding_billions)
-```
-
-Comparing current GDP (USD) to total energy production shows a correlation of `r cor_flow`, while comparing it to the total funding to AI development (in billions) shows a correlation of `r cor_invest`.
-
-
 # Results
 Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
 
@@ -341,15 +329,19 @@ A prediction or recommendation for the person with the problem, based on your re
 
 # Limitations
 
-Problems with the data and the methods, including reliability and validity, and what your model cannot tell us.
-
 ### Data Reliability
 
 As mentioned in our previous project, the data found in the IEA dataset (which is used for information related to energy production and consumption) may not be entirely reliable. The numbers that appear in the dataset are reported directly by national governments, who may have incentive to lie about these number for domestic or international political reasons.
 
+### Model Limitations
+
+Our model indentifies the relationship between our predictor (Energy Production, Technology Investment) and response (GDP) variables, but it cannot guarantee that a change in the predictors causes a definite change in the response. Other factors, like level of industrial development and government policies, can have significant effects on GDP but were not included in our model.
+
 # Ethics and privacy
 
-Privacy concerns and ethical issues in how the data were collected or how you analyzed them, and what you did about them.
+### Ethics
+
+Since this project uses publicly available aggregated economic data, there are relatively few ethical concerns associated with our anaylsis. Despite this, we should make sure to represent the data accurately, and to avoid selectively presenting results that could misrepresent particular countries or regions. We should also make sure to not present conclusions that extend beyond what can be supported by the data.
 
 ### Privacy
 Due to our data being comprised entirely of observations at a national or regional scale, there are no real privacy concerns in the way the data was collected or analyzed. Each observation represents an entire country or region rather than any representing an individual person, whose privacy we would have to be concerned with.
