@@ -112,6 +112,10 @@ df %>%
       total_funding_billions ~ "Technology Investment (billions US$)"
     ),
     statistic = all_continuous() ~ "{median}, ({p25}, {p75})"
+  ) %>%
+  as_kable_extra(
+    longtable = FALSE,
+    booktabs = TRUE
   )
 ```
 The median GDP is around $457 billion, with the interquartile range for GDP being between \$155 billion and \$1.17 trillion. This suggests a large variation in our observed GDP values.
