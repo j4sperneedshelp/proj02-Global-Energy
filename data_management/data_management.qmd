@@ -42,8 +42,30 @@ STANFORD_4_3_12 <- read_csv(here::here(paste0(finput, "fig_4.3.12.csv")))
 
 # Datasets Manipulation
 ```{r}
-COUNTRIES <- c("United States", "France", "Germany", "Poland")
-CODES <- c("USA", "FRA", "DEU", "POL")
+COUNTRIES <- c("United States", "Europe")
+
+# define which countries are in Europe
+EUROPE <- c(
+  "Albania", "Andorra", "Austria", "Belarus", "Belgium",
+  "Bosnia and Herzegovina", "Bulgaria", "Croatia", "Cyprus",
+  "Czechia", "Denmark", "Estonia", "Finland", "France",
+  "Germany", "Greece", "Hungary", "Iceland", "Ireland",
+  "Italy", "Kosovo", "Latvia", "Liechtenstein", "Lithuania",
+  "Luxembourg", "Malta", "Moldova", "Monaco", "Montenegro",
+  "Netherlands", "North Macedonia", "Norway", "Poland",
+  "Portugal", "Romania", "Russia", "San Marino", "Serbia",
+  "Slovakia", "Slovenia", "Spain", "Sweden", "Switzerland",
+  "Ukraine", "United Kingdom", "Vatican City"
+)
+
+# function for determining a country's region
+get_region <- function(country) {
+  case_when(
+    country == "United States" ~ "United States",
+    country %in% EUROPE ~ "Europe",
+    TRUE ~ NA_character_
+  )
+}
 ```
 
 ## 1. IEA
@@ -56,7 +78,8 @@ IEA_WEB <- IEA_WEB %>%
     product = Product,
     flow = Flow
   ) %>%
-  filter(country %in% COUNTRIES)
+  mutate(region = get_region(country)) %>%
+  filter(!is.na(region))
 
 # select, update, and pivot columns
 IEA_WEB <- IEA_WEB %>%
@@ -86,7 +109,9 @@ OWB_WDI <- OWB_WDI %>%
   rename_with(
     .fn   = ~ as.character(2001:2025),
     .cols = `2001 [YR2001]`:`2025 [YR2025]`
-  )
+  ) %>%
+  mutate(region = get_region(country)) %>%
+  filter(!is.na(region))
 
 # select, update, and pivot columns
 OWB_WDI <- OWB_WDI %>%
@@ -135,7 +160,9 @@ OECD_STAN <- OECD_STAN %>%
     unit_of_measure = `Unit of measure`,
     year = `TIME_PERIOD`,
     activity_value  = `OBS_VALUE`
-  )
+  ) %>%
+  mutate(region = get_region(country)) %>%
+  filter(!is.na(region))
 
 # show data
 glimpse(OECD_STAN)
@@ -225,7 +252,6 @@ write_csv(STANFORD_INVEST, here::here(paste0(foutput_clean, "cleaned-STANFORD_IN
 write_csv(STANFORD_DIFFUSION, here::here(paste0(foutput_clean, "cleaned-STANFORD_DIFFUSION.csv")))
 write_csv(STANFORD, here::here(paste0(foutput_clean, "cleaned-STANFORD.csv")))
 ```
-
 
 
 
