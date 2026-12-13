@@ -68,9 +68,12 @@ get_region <- function(country) {
 
 ## 1. IEA
 ```{r}
+IEA_WEB   <- read_xlsx(here::here(paste0(finput, "IEA_WEB.xlsx")), 
+                       sheet = "TimeSeries_1971-2024", skip = 1)
+
 # select and update columns
 IEA_WEB <- IEA_WEB %>%
-  select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`), -c(`1971`:`2000`)) %>%
+  select(-c(`NoCountry`, `NoProduct`, `NoFlow`, `2024 Provisional`)) %>%
   rename(
     country = Country,
     product = Product,
@@ -81,12 +84,14 @@ IEA_WEB <- IEA_WEB %>%
 
 # select, update, and pivot columns
 IEA_WEB <- IEA_WEB %>%
-  mutate(across(`2001`:`2023`, 
-                ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
   pivot_longer(
-    cols = `2001`:`2023`,
+    cols = `1971`:`2023`,
     names_to = "year",
     values_to = "flow_value"
+  ) %>%
+  mutate(
+    year = as.numeric(year),
+    flow_value = as.numeric(flow_value)
   )
 
 # show data
@@ -94,8 +99,10 @@ IEA_WEB %>%
   glimpse()
 ```
 
-## 2. Our World Bank
+## 2. World Bank Group
 ```{r}
+WBG_WDI   <- read_csv(here::here(paste0(finput, "WBG_WDI.csv")))
+
 # select and rename columns
 WBG_WDI <- WBG_WDI %>%
   select(-`Series Code`) %>%
@@ -114,7 +121,7 @@ WBG_WDI <- WBG_WDI %>%
 # select, update, and pivot columns
 WBG_WDI <- WBG_WDI %>%
   mutate(across(`1971`:`2025`,
-                  ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
+          ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
   pivot_longer(
     cols = `1971`:`2025`,
     names_to = "year",
