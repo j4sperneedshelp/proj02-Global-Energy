@@ -1,0 +1,154 @@
+---
+title: "Report"
+author: "Tristen Hale, Jasper Eerkens"
+date: today
+format: pdf
+execute:
+  warning: false
+  message: false
+  error: false
+  echo: false
+---
+
+```{r}
+# load libraries & datasets
+library(tidyverse)
+library(here)
+
+GDP <- read_csv(here("data/gdp.csv"))
+ENERGY <- read_csv(here("data/energy.csv"))
+TECH <- read_csv(here("data/tech.csv"))
+STANFORD_INVEST <- read_csv(here("data/clean/cleaned-STANFORD_INVEST.csv"))
+```
+
+# Introduction
+We are trying to investigate how energy sources influence the economic growth of countries and regions, particularly as the technology and artificial intelligence (AI) industries continue to expand. Countries balance energy production and consumption to support economic growth, while trying to meet the increasing energy demands of technology-driven industries. This is particularly true with the increase of data centers to support AI growth.
+
+By better understanding the relationship between a country’s GDP, energy, and the growth of the technology industry, we can help countries make more informed decisions about their energy policies and long-term economic strategies.
+
+#### How has energy (ie. oil, gas, wind/solar) impacted the GDP of the United States and Europe, considering the growth of technology/AI industry.
+
+# Data Source
+The following data sets were downloaded directly from each data source:
+
+1. IEA. (2026). World Energy Balances (2026 Highlights) [Dataset]. Retrieved November 14, 2026, from https://www.iea.org/data-and-statistics/data-product/world-energy-balances.
+
+2. World Bank Group. (2026). World Development Indicators [Dataset]. Retrieved November 18, 2026, from https://databank.worldbank.org/source/world-development-indicators.
+
+3. OECD. (2026). STAN Database for Structural Analysis, 2025 edition [Dataset]. Retrieved November 17, 2026, from https://data-explorer.oecd.org/vis?tm=stan&pg=0&snb=2&df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STAN%40DF_STAN_2025&df[ag]=OECD.STI.PIE&df[vs]=1.0&dq=A.FRA._T...&pd=2015,&to[TIME_PERIOD]=false.
+
+4. Sajadieh, S., Fattorini, L., Perrault, R., Gil, Y., Parli, V., Santarlasci, L., Pava, J., Maslej, N., Altman, R., Brynjolfsson, E., Brodley, C., Clark, J., Dignum, V., Kumar, V., Landay, J., Lyons, T., Manyika, J., Niebles, J. C., Shoham, Y., . . . Weld, D. (2026). The AI Index 2026 annual report [Dataset]. AI Index Steering Committee, Institute for Human-Centered AI, Stanford University. https://doi.org/10.48550/arXiv.2606.15708.
+
+#### The following is each data sources collection method and what each row represents:
+
+The IEA collects its data using an annual questionnaire with cooperating countries and regions. Each row in World Energy Balances (2026 Highlights) represents a country, an energy product, what is measured (flow), and a time series from 1971 until 2024. Energy products include coal, oil, natural gas, nuclear, renewables, etc. Flow includes production, imports/exports, consumption, etc.
+
+Our World Bank collects the data for World Development Indicators by collecting, consolidating, standardizing/checking, and publishing statistics obtained from countries and international organizations. Each row in our subset of World Development Indicators represents a country, what is being measured, and a time series from 2001 to 2025. This dataset measures GDP (current, annual growth %), electricity production from different energy types, hardware related imports/exports as balance of payments percentage, etc.
+
+The OECD collects its data using official statistics and reports from cooperating countries, regions, and industrial entities. Each row in our subset of STAN Database for Structural Analysis, 2025 edition represents a country, what is being measured, the year, and the values for each observation. The data measures economic activity like computer programming, manufacturing of computer hardware, activity of digital industries, etc.
+
+The researchers collected data for their report from existing databases, academic publications, publically available industry/individual data, government and policy records, surveys, etc. Their full methodology for collecting and calculating data is listed in their Appendix. The collected data from The AI Index 2026 annual report varies on the figure. Figure 4.2.1 represents a year, funding type, and the total funds. Figure 4.2.4 represents a year and the number of AI companies. Figure 4.2.11 represents a year, country, and total investment into AI. Figures 4.2.12 and 4.3.12 represent a country and its involvement with AI. Overall, these datasets represent the growth in the AI industry through company growth from an increase in funding. 
+
+# Data Preparation
+
+The original datasets contained different naming conventions, structures, and observation formats. To make it easier for us to work with them, column names were standardized, and unnecessary observations were removed. 
+
+The IEA and Our World Bank datasets were originally structured to have annual observations in separate columns, with each column representing a year. These datasets were pivoted to "long" format, creating a single "year" variable. 
+
+The OECD dataset had its columns renamed, and a numerical multiplier was applied to account for different numerical scales in its observations.
+
+### Regional Classification
+
+Since our primary objective was to compare regions (i.e. the United States versus Europe), the datasets that contained data by country were mutated to include a "region" value. A pre-defined list of European countries was used to classify each country into either the "United States" region, or the "Europe" region. Observations from outside these two regions were excluded. This classification allows us to identify European countries under a common regional label while maintaining their original country-level classification. Aggregating by region allowed us to compare GDP and energy usage to AI investment more directly, as our AI investment dataset (figure 4.2.11) distinguishes only by region. 
+
+### Missing Values
+
+Missing values in the IEA, Our World Bank, and Stanford datasets were replaced with zero, which allows us to use these entries in later figures and calculations.
+
+### Stanford Datasets
+
+The Stanford datasets required further transformations to combine information from multiple figures. Investment related datasets (4.2.1, 4.2.4, 4.2.11) were joined using their shared "year" variable, and the resulting "master" dataset had its columns renamed. The diffusion related datasets (4.2.12, 4.3.12) were joined using their "Country" and "Economy" identifiers. Observations were then assigned to one of three regions, United States, Europe, or China. This "master" dataset then also had its columns renamed The investment-related and diffusion-related datasets were then joined by region.
+
+### Filtering and "Clean" Dataset Creation
+
+After being individually prepared, each dataset was filtered to retain only the information we are interested in studying. The Our World Bank dataset was filtered to keep only the GDP indicator. The IEA dataset was filtered to keep only the specific countries we are looking at. The OECD dataset was filtered to keep only activity information related to "Computer programming, consultancy, and information service activities".
+
+The cleaned datasets (GDP, ENERGY, TECH) along with the intermediate IEA, Our World Bank, OECD, and Stanford datasets were then saved as CSV files for later use.
+
+# Results
+
+Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
+
+- Univariate summaries: a tbl_summary table of your variables, and histograms or bar charts of the key ones.
+
+- Bivariate comparisons: how your response relates to your predictors.
+
+- Model: at least one model (simple linear, multiple linear, or logistic) that addresses your research question. Interpret the results, and evaluate how well the model fits, for example with R-squared, residual plots, or performance on data you held out from fitting.
+
+```{r}
+# GDP by country over time
+GDP %>%
+  group_by(region, year) %>%
+  summarise(series_value = sum(series_value, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x = as.integer(year), y = series_value, color = region)) +
+  geom_line() +
+  labs(
+    title = "GDP Over Time by Region",
+    x = "Year",
+    y = "GDP (Current US$)",
+    color = "Region"
+  )
+
+# AI investment over time
+STANFORD_INVEST %>%
+  filter(region %in% c("United States", "Europe")) %>%
+  ggplot(aes(x = as.integer(year), y = total_funding_billions, color = region)) +
+  geom_line() +
+  labs(
+    title = "AI Investment Over Time by Region",
+    x = "Year",
+    y = "Investment (Billions USD)",
+    color = "Region"
+  )
+
+# total energy consumption over time
+ENERGY %>%
+  filter(product == "Total", flow == "Total final consumption (PJ)") %>%
+  group_by(region, year) %>%
+  summarise(flow_value = sum(flow_value, na.rm = TRUE), .groups = "drop") %>%
+  ggplot(aes(x = as.integer(year), y = flow_value, color = region)) +
+  geom_line() +
+  labs(
+    title = "Total Energy Consumption Over Time by Region",
+    x = "Year",
+    y = "Energy (PJ)",
+    color = "Region"
+  )
+```
+
+# Conclusions
+
+What you found, and your answer to the research question.
+
+# Recommendations
+
+A prediction or recommendation for the person with the problem, based on your results, and how certain you are of it.
+
+# Limitations
+
+Problems with the data and the methods, including reliability and validity, and what your model cannot tell us.
+
+### Data Reliability
+
+As mentioned in our previous project, the data found in the IEA dataset (which is used for information related to energy production and consumption) may not be entirely reliable. The numbers that appear in the dataset are reported directly by national governments, who may have incentive to lie about these number for domestic or international political reasons.
+
+# Ethics and privacy
+
+Privacy concerns and ethical issues in how the data were collected or how you analyzed them, and what you did about them.
+
+### Privacy
+Due to our data being comprised entirely of observations at a national or regional scale, there are no real privacy concerns in the way the data was collected or analyzed. Each observation represents an entire country or region rather than any representing an individual person, whose privacy we would have to be concerned with.
+
+# AI disclosure
+
+Large language models were used to debug code, which was what we had originally put in the LLM disclosure portion of our proposal.
