@@ -42,7 +42,6 @@ cor(df$series_value, df$total_funding_billions)
 ### Model Data
 ```{r}
 # model data
-
 lag_vars <- c("flow_value", "total_funding_billions")
 
 lagged_df <- df %>%
@@ -308,7 +307,18 @@ ci
 ci_log
 ```
 
-### Compare Residuals
+# Error
+```{r}
+# RMSE
+rmse(mfit_aug_test, truth = series_value, estimate = .fitted)
+rmse(mfit_aug_log_test, truth = series_value, estimate = .fitted)
+
+# MAE
+mae(mfit_aug_test, truth = series_value, estimate = .fitted)
+mae(mfit_aug_log_test, truth = series_value, estimate = .fitted)
+```
+
+# Compare Residuals
 ```{r}
 bind_rows(
     mfit_aug |> mutate(model = "mfit_aug"),
