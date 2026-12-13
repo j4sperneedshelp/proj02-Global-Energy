@@ -28,6 +28,7 @@ By better understanding the relationship between a country’s GDP, energy, and 
 
 #### How has energy (ie. oil, gas, wind/solar) impacted the GDP of the United States and Europe, considering the growth of technology/AI industry.
 
+
 # Data Source
 The following data sets were downloaded directly from each data source:
 
@@ -40,7 +41,6 @@ The following data sets were downloaded directly from each data source:
 4. Sajadieh, S., Fattorini, L., Perrault, R., Gil, Y., Parli, V., Santarlasci, L., Pava, J., Maslej, N., Altman, R., Brynjolfsson, E., Brodley, C., Clark, J., Dignum, V., Kumar, V., Landay, J., Lyons, T., Manyika, J., Niebles, J. C., Shoham, Y., . . . Weld, D. (2026). The AI Index 2026 annual report [Dataset]. AI Index Steering Committee, Institute for Human-Centered AI, Stanford University. https://doi.org/10.48550/arXiv.2606.15708.
 
 #### The following is each data sources collection method and what each row represents:
-
 The IEA collects its data using an annual questionnaire with cooperating countries and regions. Each row in World Energy Balances (2026 Highlights) represents a country, an energy product, what is measured (flow), and a time series from 1971 until 2024. Energy products include coal, oil, natural gas, nuclear, renewables, etc. Flow includes production, imports/exports, consumption, etc.
 
 Our World Bank collects the data for World Development Indicators by collecting, consolidating, standardizing/checking, and publishing statistics obtained from countries and international organizations. Each row in our subset of World Development Indicators represents a country, what is being measured, and a time series from 2001 to 2025. This dataset measures GDP (current, annual growth %), electricity production from different energy types, hardware related imports/exports as balance of payments percentage, etc.
@@ -49,34 +49,38 @@ The OECD collects its data using official statistics and reports from cooperatin
 
 The researchers collected data for their report from existing databases, academic publications, publically available industry/individual data, government and policy records, surveys, etc. Their full methodology for collecting and calculating data is listed in their Appendix. The collected data from The AI Index 2026 annual report varies on the figure. Figure 4.2.1 represents a year, funding type, and the total funds. Figure 4.2.4 represents a year and the number of AI companies. Figure 4.2.11 represents a year, country, and total investment into AI. Figures 4.2.12 and 4.3.12 represent a country and its involvement with AI. Overall, these datasets represent the growth in the AI industry through company growth from an increase in funding. 
 
+
 # Data Preparation
-
-The original datasets contained different naming conventions, structures, and observation formats. To make it easier for us to work with them, column names were standardized, and unnecessary observations were removed. 
-
-The IEA and Our World Bank datasets were originally structured to have annual observations in separate columns, with each column representing a year. These datasets were pivoted to "long" format, creating a single "year" variable. 
-
-The OECD dataset had its columns renamed, and a numerical multiplier was applied to account for different numerical scales in its observations.
+The original datasets contained different naming conventions, structures, and observation formats. To make it easier for us to work with them, column names were standardized, and unnecessary observations were removed. Such operations included changing columns to lowercase (when applicable), adding the region to the available countries in each dataset, and removing entries whose country is either not the United States or a country within Europe. 
 
 ### Regional Classification
+The primary objective is to compare regions (United States, Europe), so the datasets that contained data by country were mutated to include a `region` value. A pre-defined list of European countries was used to classify each country into either the "United States" or "Europe" region. Observations from outside these two regions were excluded. This classification allows us to identify European countries under a common regional label while maintaining their original country-level classification.
 
-Since our primary objective was to compare regions (i.e. the United States versus Europe), the datasets that contained data by country were mutated to include a "region" value. A pre-defined list of European countries was used to classify each country into either the "United States" region, or the "Europe" region. Observations from outside these two regions were excluded. This classification allows us to identify European countries under a common regional label while maintaining their original country-level classification. Aggregating by region allowed us to compare GDP and energy usage to AI investment more directly, as our AI investment dataset (figure 4.2.11) distinguishes only by region. 
+### Restructuring
+The IEA and WBG datasets were originally structured to have annual observations in separate columns as a wide format. These datasets were pivoted to long format by `year`. The IEA values were labeled to `flow_values` and the WBG values were labeled to `series_value`. 
 
 ### Missing Values
+Missing values in numerical columns such as `flow_value` (IEA) or `series_value` (WBG) were replaced with zero, which allows us to use these variables in later figures and calculations. Missing values in character columns such as `country` or `region` were dropped without replacement as these were categorical identifiers. 
 
-Missing values in the IEA, Our World Bank, and Stanford datasets were replaced with zero, which allows us to use these entries in later figures and calculations.
+### IEA Dataset
+The IEA dataset was read from an “XLSX” format where the first row of the sheet “TimeSeries_1971-2024” was skipped. This allowed the dataset to have proper column titles as the first row was a copyright notice. Further columns were removed such as the ‘No’ columns that listed which countries did not have data for `Country`, `Product`, or `Flow`, and the provisional flow values for 2024. The dataset also removed missing values and underwent a restructure from wide format to long format (see 'Restructuring').
+
+### WBG Dataset
+The WBG dataset was read from a “CSV” format. The column `Series Code`,  an identifier to which sub-dataset the original data was from, was removed. The year columns were converted from the format “XXXX [YRXXXX]”. The dataset also removed missing values and underwent a restructure from wide format to long format  (see 'Restructuring').
+
+### OECD Dataset
+The OECD dataset was read from a “CSV” format. Several columns which encompassed the country, year, observation type, observation value, and observation scale (“thousands”, “millions”) were selected. The observation scale was converted from character to numeric as `unit_mult`.
 
 ### Stanford Datasets
+The Stanford datasets were read from a “CSV” format. Figures 4.2.1, 4.2.4, 4.2.11 were combined (left join) based on `Year`. These figures were joined as `STANFORD_INVEST` because they contain data on how many billions were invested into AI, how many companies were invested into, and the types of investments. Figures 4.2.12 and 4.3.12 were combined (left join) based on country. These figures were joined as `STANFORD_DIFFUSION` because they contain information about how much money was invested into generative AI (diffusion models) for each half of 2025. The percentage of AI diffusion investment columns had their values converted to a numeric format. `STANFORD_INVEST` and `STANFORD_DIFFUSION` dataframes were combined (left join) to create `STANFORD`, a "master dataset" of the presented data/figure from the Stanford report. 
 
-The Stanford datasets required further transformations to combine information from multiple figures. Investment related datasets (4.2.1, 4.2.4, 4.2.11) were joined using their shared "year" variable, and the resulting "master" dataset had its columns renamed. The diffusion related datasets (4.2.12, 4.3.12) were joined using their "Country" and "Economy" identifiers. Observations were then assigned to one of three regions, United States, Europe, or China. This "master" dataset then also had its columns renamed The investment-related and diffusion-related datasets were then joined by region.
+### Filtering & "Clean" Datasets
+After being individually prepared, each dataset was filtered to retain only the information we are interested in studying. The datasets were filtered to keep only the desired regions (United States, Europe). The WGB dataset was filtered for the GDP indicator. The IEA dataset was filtered to keep the total energy production for each region. The OECD dataset was not filtered as it was *not* being used for further modeling. 
 
-### Filtering and "Clean" Dataset Creation
+The cleaned WBG, IEA, and `STANFORD_INVEST` dataframes were saved as the `GDP`, `ENERGY`, and `TECH` dataframes respectively. The `GDP` and `ENERGY` dataframes were combined (left join) based on country, region, and year. The `TECH` dataframe was also combined (left join) based on region and year. All of the cleaned datasets were then saved to a CSV format. 
 
-After being individually prepared, each dataset was filtered to retain only the information we are interested in studying. The Our World Bank dataset was filtered to keep only the GDP indicator. The IEA dataset was filtered to keep only the specific countries we are looking at. The OECD dataset was filtered to keep only activity information related to "Computer programming, consultancy, and information service activities".
-
-The cleaned datasets (GDP, ENERGY, TECH) along with the intermediate IEA, Our World Bank, OECD, and Stanford datasets were then saved as CSV files for later use.
 
 # Results
-
 Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
 
 - Univariate summaries: a tbl_summary table of your variables, and histograms or bar charts of the key ones.
