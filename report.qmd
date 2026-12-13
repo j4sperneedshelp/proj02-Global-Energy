@@ -154,6 +154,41 @@ df %>%
 ```
 All three of the histograms appear to be heavily skewed to the right. In the GDP and Energy histograms, there appear to be two "classes" of observations, with many appearing towards the left side of the plot, and a few appearing on the right side, with a large gap between the groups. The Technology Investment plot does not share this exact pattern. While there the majority of observations do fall on the left side of the plot, the middle and right of the plot show relatively evenly spread observations.
 
+### Bivariate Comparisons
+
+Shown below are plots of how our response variable (GDP) relates to our predictors (Energy Production, Technology Investment).
+
+```{r}
+#plot GDP vs Energy
+ggplot(df, aes(x = flow_value, y = series_value)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "GDP vs. Energy Production",
+    x = "Energy Production (PJ)",
+    y = "GDP (Current US$)"
+  )
+#calc correlation
+cor(df$series_value, df$flow_value)
+```
+
+The above plot shows that there appears to be a very strong positive linear relationship between GDP and energy production. The correlation coefficient of 0.9742621 confirms the strength of this reletionship. As with the histograms, there appear to be two clusters of observations, with the majority being in the bottom left corner of the plot and a the remaining few being in the top right corner of the plot, with a large gap between the clusters.
+
+```{r}
+#plot GDP vs Tech Investment
+ggplot(df, aes(x = total_funding_billions, y = series_value)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = TRUE) +
+  labs(
+    title = "GDP vs. Technology Investment",
+    x = "Technology Investment (billions US$)",
+    y = "GDP (Current US$)"
+  )
+#calc correlation
+cor(df$series_value, df$total_funding_billions)
+```
+The plot of GDP versus Technology Investment shows that there is a positive relationship between between an observation's GDP and Technology Investment values, but the correlation coefficient of 0.6445466 tells us that it is not nearly as strong as the relationship between GDP and Energy Production. Interestingly, almost all of the observations that do not appear in the bottom left of the plot are significantly above the fitted trend line, meaning the linear trend line systematically underestimates an observation's GDP based on Technology Investment if that observation's GDP is above a certain threshold.
+
 # Conclusions
 
 What you found, and your answer to the research question.
