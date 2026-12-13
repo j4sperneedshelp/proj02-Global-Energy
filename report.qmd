@@ -131,6 +131,18 @@ After being individually prepared, each dataset was filtered to retain only the 
 The cleaned WBG, IEA, and `STANFORD_INVEST` dataframes were saved as the `GDP`, `ENERGY`, and `TECH` dataframes respectively. The `GDP` and `ENERGY` dataframes were combined (left join) based on country, region, and year. The `TECH` dataframe was also combined (left join) based on region and year. All of the cleaned datasets were then saved to a CSV format. 
 
 
+# Analysis Methods
+The following methods were used...
+
+### Correlation
+```{r}
+cor_flow <- cor(df$series_value,df$flow_value)
+cor_invest <- cor(df$series_value,df$total_funding_billions)
+```
+
+Comparing current GDP (USD) to total energy production shows a correlation of `r cor_flow`, while comparing it to the total funding to AI development (in billions) shows a correlation of `r cor_invest`.
+
+
 # Results
 Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
 
