@@ -13,6 +13,7 @@ execute:
 ```{r}
 # load libraries & datasets
 library(tidyverse)
+library(tidymodels)
 library(here)
 library(gtsummary)
 
@@ -20,11 +21,55 @@ GDP <- read_csv(here("data/gdp.csv"))
 ENERGY <- read_csv(here("data/energy.csv"))
 TECH <- read_csv(here("data/tech.csv"))
 
-# data frames
+# data frame
 df <- left_join(ENERGY, GDP, by = join_by(country, region, year)) %>%
   left_join(TECH, by = join_by(region, year)) %>%
   filter(product == "Total" & flow == "Production (PJ)") %>%
   drop_na()
+
+# model data
+lag_vars <- c("flow_value", "total_funding_billions")
+
+lagged_df <- df %>%
+    group_by(region) %>%
+    arrange(year, .by_group = TRUE) %>%
+    mutate(
+        across(
+          all_of(lag_vars),
+          list(
+            lag1 = ~lag(.x, n = 1),
+            lag2 = ~lag(.x, n = 2),
+            lag3 = ~lag(.x, n = 3)
+          ),
+          .names = "{.col}_{.fn}"
+        )
+    ) %>%
+    ungroup() %>%
+    drop_na(series_value, starts_with(paste0(lag_vars, "_lag")))
+
+lagged_df_log <- df %>%
+    group_by(region) %>%
+    arrange(year, .by_group = TRUE) %>%
+    mutate(
+        series_value = log(series_value), 
+        across(all_of(lag_vars), log),
+        across(
+          all_of(lag_vars),
+          list(
+            lag1 = ~lag(.x, n = 1),
+            lag2 = ~lag(.x, n = 2),
+            lag3 = ~lag(.x, n = 3)
+          ),
+          .names = "{.col}_{.fn}"
+        )
+    ) %>%
+    ungroup() %>%
+    drop_na(series_value, starts_with(paste0(lag_vars, "_lag")))
+
+train_data <- lagged_df %>% filter(year < 2016)
+test_data  <- lagged_df %>% filter(year >= 2016)
+train_data_log <- lagged_df_log %>% filter(year < 2016)
+test_data_log  <- lagged_df_log %>% filter(year >= 2016)
 ```
 
 # Introduction
@@ -114,6 +159,7 @@ df %>%
     statistic = all_continuous() ~ "{median}, ({p25}, {p75})"
   )
 ```
+
 The median GDP is around $457 billion, with the interquartile range for GDP being between \$155 billion and \$1.17 trillion. This suggests a large variation in our observed GDP values.
 
 The median for energy production is 743 PJ, with the interquartile range being between 226 and 2,631 PJ. This shows us that energy production also has a large amount of variation in our observed values.
@@ -124,7 +170,7 @@ Finally, the median for technology investment is around $3 billion, with the int
 Shown below are histograms of the three variables included in the tbl_summary.
 
 ```{r}
-#histograms of key variables
+# histograms of key variables
 df %>%
   ggplot(aes(x = series_value)) +
   geom_histogram(bins = 30, fill = "steelblue", color = "white") +
@@ -153,6 +199,85 @@ df %>%
   )
 ```
 All three of the histograms appear to be heavily skewed to the right. In the GDP and Energy histograms, there appear to be two "classes" of observations, with many appearing towards the left side of the plot, and a few appearing on the right side, with a large gap between the groups. The Technology Investment plot does not share this exact pattern. While there the majority of observations do fall on the left side of the plot, the middle and right of the plot show relatively evenly spread observations.
+
+### Model Fitting
+```{r}
+# model form
+mform <- series_value ~ 
+        flow_value + flow_value_lag1 + flow_value_lag2 + flow_value_lag3 + 
+        total_funding_billions + total_funding_billions_lag1 + total_funding_billions_lag2 + total_funding_billions_lag3
+
+# log model
+mfit_log <- linear_reg() %>%
+    set_engine("lm") %>%
+    fit(mform, 
+        data = train_data_log)
+
+# y' based on training/testing
+mfit_aug_log <- augment(mfit_log$fit)
+mfit_aug_log_test <- augment(mfit_log$fit, new_data = test_data_log)
+```
+
+```{r}
+# actual vs. residual
+mfit_aug_log %>%
+  ggplot(aes(x = series_value, y = .resid)) +
+    geom_point(alpha = 0.3) + 
+    geom_hline(yintercept = 0, color = "red", lty = "dashed") +  
+    geom_smooth(method = "lm", col = "black", se = TRUE) +
+    geom_smooth(col = "blue") + 
+    theme_bw() + 
+    labs(
+      title = "Actual vs. Residual (log)",
+      x = "Actual GDP (USD)", 
+      y = "Residual GDP (USD)"
+    )
+
+# actual vs. fitted
+mfit_aug_log %>%
+  ggplot(aes(x = series_value, y = .fitted)) +
+    geom_point(alpha = 0.3) + 
+    geom_abline(slope = 1, intercept = 0, color = "red", lty = "dashed") +
+    geom_smooth(col = "blue") + 
+    theme_bw() + 
+    labs(
+      title = "Actual vs. Fitted (log)",
+      x = "Actual GDP (USD)", 
+      y = "Fitted GDP (USD)"
+    )
+```
+
+### Model Residuals
+```{r}
+mfit_aug_log %>%
+  ggplot(aes(x = .std.resid)) +
+  geom_density(color = "blue") +
+  stat_function(fun = dnorm, color = "red", linetype = "dashed") +
+  theme_bw() +
+  labs(
+    title = "Comparing Normal Residual to Normal Distribution",
+    subtitle = "for fitted log model",
+    x = "Standardized residuals", 
+    y = "Density", 
+    color = NULL
+  )
+```
+
+### R Squared & Adjusted R Squared
+```{r}
+r_sqr <- glance(mfit_log)$r.squared
+adj_r_sqr <- glance(mfit_log)$adj.r.squared
+```
+
+The model's $R^2$ is `r r_sqr` and the $Adjusted$ $R^2$ is `r adj_r_sqr`. 
+
+### Error
+```{r}
+rmse_err <- rmse(mfit_aug_log_test, truth = series_value, estimate = .fitted)
+mae_err <- mae(mfit_aug_log_test, truth = series_value, estimate = .fitted)
+```
+From testing, the model's error from RMSE is `r rmse_err` and the model's error from MAE is `r mae_err`. 
+
 
 # Conclusions
 
