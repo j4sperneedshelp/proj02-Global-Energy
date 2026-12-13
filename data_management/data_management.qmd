@@ -29,7 +29,7 @@ dir_create(here::here("data/clean/"))
 IEA_WEB   <- read_xlsx(here::here(paste0(finput, "IEA_WEB.xlsx")), 
                        sheet = "TimeSeries_1971-2024", skip = 1)
 
-OWB_WDI   <- read_csv(here::here(paste0(finput, "OWB_WDI.csv")))
+WBG_WDI   <- read_csv(here::here(paste0(finput, "WBG_WDI.csv")))
 OECD_STAN <- read_csv(here::here(paste0(finput, "OECD_STAN.csv")))
 
 # load data from figures
@@ -42,8 +42,6 @@ STANFORD_4_3_12 <- read_csv(here::here(paste0(finput, "fig_4.3.12.csv")))
 
 # Datasets Manipulation
 ```{r}
-COUNTRIES <- c("United States", "Europe")
-
 # define which countries are in Europe
 EUROPE <- c(
   "Albania", "Andorra", "Austria", "Belarus", "Belgium",
@@ -99,32 +97,32 @@ IEA_WEB %>%
 ## 2. Our World Bank
 ```{r}
 # select and rename columns
-OWB_WDI <- OWB_WDI %>%
+WBG_WDI <- WBG_WDI %>%
   select(-`Series Code`) %>%
   rename(
     country = `Country Name`,
     code    = `Country Code`,
     series  = `Series Name`,
-  ) %>%
+  )  %>%
   rename_with(
-    .fn   = ~ as.character(2001:2025),
-    .cols = `2001 [YR2001]`:`2025 [YR2025]`
+    .fn   = ~ as.character(1971:2025),
+    .cols = `1971 [YR1971]`:`2025 [YR2025]`
   ) %>%
   mutate(region = get_region(country)) %>%
   filter(!is.na(region))
 
 # select, update, and pivot columns
-OWB_WDI <- OWB_WDI %>%
-  mutate(across(`2001`:`2025`,
+WBG_WDI <- WBG_WDI %>%
+  mutate(across(`1971`:`2025`,
                   ~ coalesce(suppressWarnings(as.numeric(.x)), 0))) %>%
   pivot_longer(
-    cols = `2001`:`2025`,
+    cols = `1971`:`2025`,
     names_to = "year",
     values_to = "series_value"
   )
 
 # show data
-glimpse(OWB_WDI)
+glimpse(WBG_WDI)
 ```
 
 ## 3. OECD
@@ -228,17 +226,9 @@ glimpse(STANFORD)
 # Save Data
 ```{r}
 # create final datasets
-GDP <- OWB_WDI %>%
-  filter(code %in% CODES, series == "GDP (current US$)")
-  
-ENERGY <- IEA_WEB %>%
-  filter(country %in% COUNTRIES)
-
-TECH <- OECD_STAN %>%
-  filter(country %in% COUNTRIES, 
-         activity == "Computer programming, consultancy, and information service activities", 
-         measure == "Output", freq == "Annual", price_base == "Current prices") %>%
-  select(-c(measure, price_base, unit_of_measure))
+GDP <- WBG_WDI
+ENERGY <- IEA_WEB
+TECH <- STANFORD_INVEST
 
 # save data
 write_csv(GDP, here::here(paste0(foutput_final, "gdp.csv")))
@@ -246,7 +236,7 @@ write_csv(ENERGY, here::here(paste0(foutput_final, "energy.csv")))
 write_csv(TECH, here::here(paste0(foutput_final, "tech.csv")))
 
 write_csv(IEA_WEB, here::here(paste0(foutput_clean, "cleaned-IEA_WEB.csv")))
-write_csv(OWB_WDI, here::here(paste0(foutput_clean, "cleaned-OWB_WDI.csv")))
+write_csv(WBG_WDI, here::here(paste0(foutput_clean, "cleaned-WBG_WDI.csv")))
 write_csv(OECD_STAN, here::here(paste0(foutput_clean, "cleaned-OECD_STAN.csv")))
 write_csv(STANFORD_INVEST, here::here(paste0(foutput_clean, "cleaned-STANFORD_INVEST.csv")))
 write_csv(STANFORD_DIFFUSION, here::here(paste0(foutput_clean, "cleaned-STANFORD_DIFFUSION.csv")))
