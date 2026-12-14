@@ -16,6 +16,7 @@ library(tidyverse)
 library(tidymodels)
 library(here)
 library(gtsummary)
+library(patchwork)
 
 GDP <- read_csv(here("data/gdp.csv"))
 ENERGY <- read_csv(here("data/energy.csv"))
@@ -249,88 +250,181 @@ cor(df$series_value, df$total_funding_billions)
 The plot of GDP versus Technology Investment shows that there is a positive relationship between between an observation's GDP and Technology Investment values, but the correlation coefficient of 0.6445466 tells us that it is not nearly as strong as the relationship between GDP and Energy Production. Interestingly, almost all of the observations that do not appear in the bottom left of the plot are significantly above the fitted trend line, meaning the linear trend line systematically underestimates an observation's GDP based on Technology Investment if that observation's GDP is above a certain threshold.
 
 ### Model
-The model used lagged, linear regression to predict yearly GDP (current USD) from total energy production and total investment (in billions) towards AI development. The training data was 
 ```{r}
 # model form
 mform <- series_value ~ 
-        flow_value + flow_value_lag1 + flow_value_lag2 + flow_value_lag3 + 
+       flow_value + flow_value_lag1 + flow_value_lag2 + flow_value_lag3 + 
         total_funding_billions + total_funding_billions_lag1 + total_funding_billions_lag2 + total_funding_billions_lag3
 
-# log model
+# train models
+mfit <- linear_reg() %>%
+    set_engine("lm") %>%
+    fit(mform, 
+        data = train_data)
+
 mfit_log <- linear_reg() %>%
     set_engine("lm") %>%
     fit(mform, 
         data = train_data_log)
 
-# y' based on training/testing
+# y' based on training
+mfit_aug <- augment(mfit$fit)
 mfit_aug_log <- augment(mfit_log$fit)
+
+mfit_aug_models <- bind_rows(
+    mfit_aug |> mutate(model = "mfit_aug"),
+    mfit_aug_log |> mutate(model = "mfit_aug_log")
+  )
+
+# y' based on testing
+mfit_aug_test <- augment(mfit$fit, new_data = test_data)
 mfit_aug_log_test <- augment(mfit_log$fit, new_data = test_data_log)
 ```
 
 #### Fitting
-
+The following section compares the raw and log-transformed models. Both models compare the actual values to their fitted and predicated values. 
 
 ```{r}
-# actual vs. residual
-mfit_aug_log %>%
-  ggplot(aes(x = series_value, y = .resid)) +
-    geom_point(alpha = 0.3) + 
-    geom_hline(yintercept = 0, color = "red", lty = "dashed") +  
-    geom_smooth(method = "lm", col = "black", se = TRUE) +
-    geom_smooth(col = "blue") + 
-    theme_bw() + 
-    labs(
-      title = "Actual vs. Residual (log)",
-      x = "Actual GDP (USD)", 
-      y = "Residual GDP (USD)"
-    )
+# [FUNCTIONS]
+# actual vs predicted
+graph_avp <- function(data, use_log = FALSE){
+  # variables
+  df <- data
+  title <- "Actual vs. Residual"
+  
+  # graph
+  df %>%
+    ggplot(aes(x = series_value, y = .resid)) +
+      geom_point(alpha = 0.3) + 
+      geom_smooth(col = "blue") + 
+      theme_bw() + 
+      geom_hline(yintercept = 0, color = "red", lty = "dashed") +
+      labs(
+        title = title,
+        x = "Actual GDP (USD)", 
+        y = "Residual GDP (USD)")
+}
 
-# actual vs. fitted
-mfit_aug_log %>%
-  ggplot(aes(x = series_value, y = .fitted)) +
-    geom_point(alpha = 0.3) + 
-    geom_abline(slope = 1, intercept = 0, color = "red", lty = "dashed") +
-    geom_smooth(col = "blue") + 
-    theme_bw() + 
-    labs(
-      title = "Actual vs. Fitted (log)",
-      x = "Actual GDP (USD)", 
-      y = "Fitted GDP (USD)"
-    )
+# actual vs fitted
+graph_avf <- function(data, use_log = FALSE){
+  # variables
+  df <- data
+  title <- "Actual vs. Fitted"
+  
+  # log title / data
+  if(use_log){
+    df <- df %>%
+      mutate(
+        series_value = exp(series_value),
+        .fitted = exp(.fitted)
+      )
+  }
+
+  # graph
+  df %>%
+    ggplot(aes(x = series_value, y = .fitted)) +
+      geom_point(alpha = 0.3) + 
+      geom_smooth(col = "blue") + 
+      theme_bw() + 
+      geom_abline(slope = 1, intercept = 0, color = "red", lty = "dashed") +
+      labs(
+        title = title,
+        x = "Actual GDP (USD)", 
+        y = "Fitted GDP (USD)"
+      )
+}
+
+# [RAW]
+mfa_avp <- graph_avp(mfit_aug, FALSE)
+mfa_avf <- graph_avf(mfit_aug, FALSE)
+
+(mfa_avp | mfa_avf) + 
+  plot_annotation(
+    title = "Raw Model"
+  )
+
+# [LOG]
+mfal_avp <- graph_avp(mfit_aug_log, TRUE)
+mfal_avf <- graph_avf(mfit_aug_log, TRUE)
+
+(mfal_avp | mfal_avf) + 
+  plot_annotation(
+    title = "Log Model"
+  )
 ```
 
+Both the Raw and Log Models seem to follow the general pattern of the observed data in GDP. While the models seem to reasonable representation of the data, observations in both sets of figures show that they deviate from both the $y=0$ intercept (Actual vs. Residual) and the $y=x$ slope (Actual vs. Fitted). This seems to indicate that there are systematic prediction errors within both of the models. 
+
 #### Residuals
+The following section shows the normal distribution (model target) compared to the models normal residual. By using the normal residual, both models will be on the same scale and comparable, which will allow us to determine which model has the better fit. The normal curve is the dashed red line. 
+
 ```{r}
-mfit_aug_log %>%
+mfa_dist <- mfit_aug %>%
   ggplot(aes(x = .std.resid)) +
   geom_density(color = "blue") +
   stat_function(fun = dnorm, color = "red", linetype = "dashed") +
   theme_bw() +
   labs(
-    title = "Comparing Normal Residual to Normal Distribution",
-    subtitle = "for fitted log model",
+    title = "Raw Model",
     x = "Standardized residuals", 
     y = "Density", 
     color = NULL
   )
+
+mfal_dist <- mfit_aug_log %>%
+  ggplot(aes(x = .std.resid)) +
+  geom_density(color = "blue") +
+  stat_function(fun = dnorm, color = "red", linetype = "dashed") +
+  theme_bw() +
+  labs(
+    title = "Log Model",
+    x = "Standardized residuals", 
+    y = "Density", 
+    color = NULL
+  )
+
+(mfa_dist | mfal_dist) + 
+  plot_annotation(
+    title = "Comparing Normal Residual to Normal Distribution",
+    subtitle = "for Raw and Log Models"
+  )
 ```
+
+The residuals for the Log Model look closer to the normal curve than the Raw model. The Log Model is centered around 0, while the Raw Model is slightly skewed to the left of 0. The Log Model is roughly the same size and shape, even with its under and over-fitting, as compared to the Raw Model. 
 
 #### R Squared & Adjusted R Squared
 ```{r}
-r_sqr <- glance(mfit_log)$r.squared
-adj_r_sqr <- glance(mfit_log)$adj.r.squared
+r_sqr <- glance(mfit)$r.squared
+adj_r_sqr <- glance(mfit)$adj.r.squared
+r_ave <- mean(c(r_sqr, adj_r_sqr)) * 100
+
+r_sqr_log <- glance(mfit_log)$r.squared
+adj_r_sqr_log <- glance(mfit_log)$adj.r.squared
+r_ave_log <- mean(c(r_sqr_log, adj_r_sqr_log)) * 100
 ```
 
-The model's $R^2$ is `r r_sqr` and the $Adjusted$ $R^2$ is `r adj_r_sqr`. 
+The Raw Model's $R^2$ is `r r_sqr` and the $Adjusted$ $R^2$ is `r adj_r_sqr`. This means that `r r_ave`% the variation for GDP is explained by the explanatory variables in the Raw Model. 
+
+The Log Model's $R^2$ is `r r_sqr_log` and the $Adjusted$ $R^2$ is `r adj_r_sqr_log`. This means that `r r_ave_log`% the variation for GDP is explained by the explanatory variables in the Raw Model. 
+
+While the Raw Model has a higher $R^2$ and $Adjusted$ $R^2$, both of the models are on a different scale (raw, log), so they are not directly comparable. This means that both $R^2$ values cannot directly infer which model is better. 
 
 #### Error
 ```{r}
-rmse_err <- rmse(mfit_aug_log_test, truth = series_value, estimate = .fitted)
-mae_err <- mae(mfit_aug_log_test, truth = series_value, estimate = .fitted)
+rmse_err <- rmse(mfit_aug_test, truth = series_value, estimate = .fitted)$.estimate
+mae_err <- mae(mfit_aug_test, truth = series_value, estimate = .fitted)$.estimate
+
+rmse_err_log <- rmse(mfit_aug_log_test, truth = series_value, estimate = .fitted)$.estimate
+mae_err_log <- mae(mfit_aug_log_test, truth = series_value, estimate = .fitted)$.estimate
 ```
 
-From testing, the model's error from RMSE is `r rmse_err` and the model's error from MAE is `r mae_err`. 
+Both models used RMSE and MAE to determine their prediction errors from testing. RMSE is significantly harsher against large errors, while MAE is less sensitive to such errors. This means that RMSE is typically large than MAE, and a significant distance between both can signify large prediction errors. 
 
+The Raw Model's error from RMSE is `r rmse_err` and the model's error from MAE is `r mae_err`. The difference between both is `r rmse_err-mae_err`.
+
+The Low Model's error from RMSE is `r rmse_err_log` and the model's error from MAE is `r mae_err_log`. The difference between both is `r rmse_err_log-mae_err_log`.
+
+Considering the difference between both error methods is relatively low (for each scale), we can infer that each model's prediction error is *not* significantly impacted by large deviations in GDP prediction. Both model's produce their error methods on different scales (raw, log), so they cannot be directly compared. 
 
 # Conclusions
 
