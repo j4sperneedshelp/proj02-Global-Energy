@@ -131,15 +131,24 @@ After being individually prepared, each dataset was filtered to retain only the 
 The cleaned WBG, IEA, and `STANFORD_INVEST` dataframes were saved as the `GDP`, `ENERGY`, and `TECH` dataframes respectively. The `GDP` and `ENERGY` dataframes were combined (left join) based on country, region, and year. The `TECH` dataframe was also combined (left join) based on region and year. All of the cleaned datasets were then saved to a CSV format. 
 
 
+# Analysis Methods
+### Data Analysis
+The datasets were initially investigated to determine which variables could be used to create a lagged, linear regression model to predict yearly GDP from total energy production and technology industry investments. From this, the response variable is GDP and the explanatory variables are total energy production and technology investments.
+
+Yearly raw and log-transformed observations in the explanatory variables were chosen in order to better understand the relationships between the change in the response variable and the change the explanatory variables. Correlation analysis between GDP, total energy production, and technology investments were also performed to better understand this relationship and determine if the variables were a good fit for the model.
+
+### Model
+Two models were created to determine the relationship between the response variable and the explanatory variables. The lagged model was created using the explanatory variables with each having three variables that map to the three previous years of data (if possible). This model was chosen because the data used is a *time series* where the future relies on the past. 
+
+Two model specifications were created using raw and log-transformed data. The log-transformed model was created to determine if the raw data scale would affect the models fit. Comparing both models allowed us to determine the sensitivity of the regression results.
+
+### Model Evaluation
+The model was fit using a training dataset and on a testing dataset, both of which were created from the original dataset. The training dataset had 80% of the original data, while the testing dataset have 20% of the original data. 
+
+The models were assessed using $R^2$ and $Adjusted$ $R^2$ to evaluate the variation in the response variable from the explanatory variables. Predictive accuracy was calculated using Root Mean Squared Error (RMSE) and Mean Absolute Error (MAE) in order to compare performance of the raw and log-transformed models. The models were also graphed to show the fitted and residual values from training. 
+
+
 # Results
-Across this section, include at least one tbl_summary table, nicely formatted (not raw R output), and at least three plots, each explained in the text.
-
-- Univariate summaries: a tbl_summary table of your variables, and histograms or bar charts of the key ones.
-
-- Bivariate comparisons: how your response relates to your predictors.
-
-- Model: at least one model (simple linear, multiple linear, or logistic) that addresses your research question. Interpret the results, and evaluate how well the model fits, for example with R-squared, residual plots, or performance on data you held out from fitting.
-
 ### Univariate Summaries
 #### tbl_summary
 Shown below is a tbl_summary, which shows the median and interquartile range of our GDP, Energy Production, and Technology Investment variables.
@@ -216,6 +225,7 @@ ggplot(df, aes(x = flow_value, y = series_value)) +
     x = "Energy Production (PJ)",
     y = "GDP (Current US$)"
   )
+
 #calc correlation
 cor(df$series_value, df$flow_value)
 ```
@@ -239,7 +249,7 @@ cor(df$series_value, df$total_funding_billions)
 The plot of GDP versus Technology Investment shows that there is a positive relationship between between an observation's GDP and Technology Investment values, but the correlation coefficient of 0.6445466 tells us that it is not nearly as strong as the relationship between GDP and Energy Production. Interestingly, almost all of the observations that do not appear in the bottom left of the plot are significantly above the fitted trend line, meaning the linear trend line systematically underestimates an observation's GDP based on Technology Investment if that observation's GDP is above a certain threshold.
 
 ### Model
-#### Fitting
+The model used lagged, linear regression to predict yearly GDP (current USD) from total energy production and total investment (in billions) towards AI development. The training data was 
 ```{r}
 # model form
 mform <- series_value ~ 
@@ -256,6 +266,9 @@ mfit_log <- linear_reg() %>%
 mfit_aug_log <- augment(mfit_log$fit)
 mfit_aug_log_test <- augment(mfit_log$fit, new_data = test_data_log)
 ```
+
+#### Fitting
+
 
 ```{r}
 # actual vs. residual
@@ -335,13 +348,13 @@ As mentioned in our previous project, the data found in the IEA dataset (which i
 
 ### Model Limitations
 
-Our model indentifies the relationship between our predictor (Energy Production, Technology Investment) and response (GDP) variables, but it cannot guarantee that a change in the predictors causes a definite change in the response. Other factors, like level of industrial development and government policies, can have significant effects on GDP but were not included in our model.
+Our model identifies the relationship between our predictor (Energy Production, Technology Investment) and response (GDP) variables, but it cannot guarantee that a change in the predictors causes a definite change in the response. Other factors, like level of industrial development and government policies, can have significant effects on GDP but were not included in our model.
 
 # Ethics and privacy
 
 ### Ethics
 
-Since this project uses publicly available aggregated economic data, there are relatively few ethical concerns associated with our anaylsis. Despite this, we should make sure to represent the data accurately, and to avoid selectively presenting results that could misrepresent particular countries or regions. We should also make sure to not present conclusions that extend beyond what can be supported by the data.
+Since this project uses publicly available aggregated economic data, there are relatively few ethical concerns associated with our analysis. Despite this, we should make sure to represent the data accurately, and to avoid selectively presenting results that could misrepresent particular countries or regions. We should also make sure to not present conclusions that extend beyond what can be supported by the data.
 
 ### Privacy
 Due to our data being comprised entirely of observations at a national or regional scale, there are no real privacy concerns in the way the data was collected or analyzed. Each observation represents an entire country or region rather than any representing an individual person, whose privacy we would have to be concerned with.
