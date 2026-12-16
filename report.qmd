@@ -1,5 +1,5 @@
 ---
-title: "Report"
+title: "Oil to Algorithms"
 author: "Tristen Hale, Jasper Eerkens"
 date: today
 format: pdf
@@ -67,10 +67,11 @@ lagged_df_log <- df %>%
     ungroup() %>%
     drop_na(series_value, starts_with(paste0(lag_vars, "_lag")))
 
-train_data <- lagged_df %>% filter(year < 2016)
-test_data  <- lagged_df %>% filter(year >= 2016)
-train_data_log <- lagged_df_log %>% filter(year < 2016)
-test_data_log  <- lagged_df_log %>% filter(year >= 2016)
+target_data <- 2016
+train_data <- lagged_df %>% filter(year < target_data)
+test_data  <- lagged_df %>% filter(year >= target_data)
+train_data_log <- lagged_df_log %>% filter(year < target_data)
+test_data_log  <- lagged_df_log %>% filter(year >= target_data)
 ```
 
 # Introduction
@@ -231,7 +232,7 @@ ggplot(df, aes(x = flow_value, y = series_value)) +
 cor(df$series_value, df$flow_value)
 ```
 
-The above plot shows that there appears to be a very strong positive linear relationship between GDP and energy production. The correlation coefficient of 0.9742621 confirms the strength of this reletionship. As with the histograms, there appear to be two clusters of observations, with the majority being in the bottom left corner of the plot and a the remaining few being in the top right corner of the plot, with a large gap between the clusters.
+The above plot shows that there appears to be a very strong positive linear relationship between GDP and energy production. The correlation coefficient of 0.9742621 confirms the strength of this relationship. As with the histograms, there appear to be two clusters of observations, with the majority being in the bottom left corner of the plot and a the remaining few being in the top right corner of the plot, with a large gap between the clusters.
 
 ```{r}
 #plot GDP vs Tech Investment
@@ -277,8 +278,8 @@ mfit_aug_models <- bind_rows(
   )
 
 # y' based on testing
-mfit_aug_test <- augment(mfit$fit, new_data = test_data)
-mfit_aug_log_test <- augment(mfit_log$fit, new_data = test_data_log)
+mfit_aug_test <- augment(mfit, new_data = test_data)
+mfit_aug_log_test <- augment(mfit_log, new_data = test_data_log)
 ```
 
 #### Fitting
@@ -287,7 +288,7 @@ The following section compares the raw and log-transformed models. Both models c
 ```{r}
 # [FUNCTIONS]
 # actual vs predicted
-graph_avp <- function(data, use_log = FALSE){
+graph_avr <- function(data, use_log = FALSE){
   # variables
   df <- data
   title <- "Actual vs. Residual"
@@ -335,25 +336,60 @@ graph_avf <- function(data, use_log = FALSE){
 }
 
 # [RAW]
-mfa_avp <- graph_avp(mfit_aug, FALSE)
+mfa_avr <- graph_avr(mfit_aug, FALSE)
 mfa_avf <- graph_avf(mfit_aug, FALSE)
 
-(mfa_avp | mfa_avf) + 
+(mfa_avr | mfa_avf) + 
   plot_annotation(
     title = "Raw Model"
   )
 
 # [LOG]
-mfal_avp <- graph_avp(mfit_aug_log, TRUE)
+mfal_avr <- graph_avr(mfit_aug_log, TRUE)
 mfal_avf <- graph_avf(mfit_aug_log, TRUE)
 
-(mfal_avp | mfal_avf) + 
+(mfal_avr | mfal_avf) + 
   plot_annotation(
     title = "Log Model"
   )
 ```
 
 Both the Raw and Log Models seem to follow the general pattern of the observed data in GDP. While the models seem to reasonable representation of the data, observations in both sets of figures show that they deviate from both the $y=0$ intercept (Actual vs. Residual) and the $y=x$ slope (Actual vs. Fitted). This seems to indicate that there are systematic prediction errors within both of the models. 
+
+#### Prediction
+The following section compares the raw and log-transformed models GDP predictions. 
+```{r}
+plot_df <- bind_rows(
+  mfit_aug_test |>
+    transmute(
+      model = "Raw Model",
+      actual = series_value,
+      pred = .pred,
+      resid = .resid
+    ),
+  mfit_aug_log_test |>
+    transmute(
+      model = "Log Model",
+      actual = exp(series_value),
+      pred = exp(.pred),
+      resid = exp(.resid)
+    )
+)
+
+ggplot(plot_df, aes(x = actual, y = pred)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "red") +
+  geom_point(alpha = 0.15, color = "black") +
+  facet_wrap(~model) +
+  labs(
+    title = "Predicted vs. Actual GDP on Test Data",
+    x = "Actual GDP (raw scale)",
+    y = "Predicted GDP (raw scale)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+Both the Raw and Log Models seem to be fairly similar when comparing their predicted values to the actual values. It is unclear which model has a better prediction.  
 
 #### Residuals
 The following section shows the normal distribution (model target) compared to the models normal residual. By using the normal residual, both models will be on the same scale and comparable, which will allow us to determine which model has the better fit. The normal curve is the dashed red line. 
@@ -390,7 +426,7 @@ mfal_dist <- mfit_aug_log %>%
   )
 ```
 
-The residuals for the Log Model look closer to the normal curve than the Raw model. The Log Model is centered around 0, while the Raw Model is slightly skewed to the left of 0. The Log Model is roughly the same size and shape, even with its under and over-fitting, as compared to the Raw Model. 
+The residuals for the Log Model look closer to the normal curve than the Raw model. The Log Model is centered around 0, while the Raw Model is slightly skewed to the left of 0. The Log Model is roughly the same size and shape, even with its under and over-predicting, as compared to the Raw Model. 
 
 #### R Squared & Adjusted R Squared
 ```{r}
@@ -411,11 +447,11 @@ While the Raw Model has a higher $R^2$ and $Adjusted$ $R^2$, both of the models 
 
 #### Error
 ```{r}
-rmse_err <- rmse(mfit_aug_test, truth = series_value, estimate = .fitted)$.estimate
-mae_err <- mae(mfit_aug_test, truth = series_value, estimate = .fitted)$.estimate
+rmse_err <- rmse(mfit_aug_test, truth = series_value, estimate = .pred)$.estimate
+mae_err <- mae(mfit_aug_test, truth = series_value, estimate = .pred)$.estimate
 
-rmse_err_log <- rmse(mfit_aug_log_test, truth = series_value, estimate = .fitted)$.estimate
-mae_err_log <- mae(mfit_aug_log_test, truth = series_value, estimate = .fitted)$.estimate
+rmse_err_log <- rmse(mfit_aug_log_test, truth = series_value, estimate = .pred)$.estimate
+mae_err_log <- mae(mfit_aug_log_test, truth = series_value, estimate = .pred)$.estimate
 ```
 
 Both models used RMSE and MAE to determine their prediction errors from testing. RMSE is significantly harsher against large errors, while MAE is less sensitive to such errors. This means that RMSE is typically large than MAE, and a significant distance between both can signify large prediction errors. 
@@ -427,18 +463,62 @@ The Low Model's error from RMSE is `r rmse_err_log` and the model's error from M
 Considering the difference between both error methods is relatively low (for each scale), we can infer that each model's prediction error is *not* significantly impacted by large deviations in GDP prediction. Both model's produce their error methods on different scales (raw, log), so they cannot be directly compared. 
 
 # Conclusions
+```{r}
+# filter dataframes
+df_2016 <- mfit_aug_test %>%
+  filter(country == "United States" & year == 2016)
+df_log_2016 <-mfit_aug_log_test %>%
+  filter(country == "United States" & year == 2016)
 
-What you found, and your answer to the research question.
+df_2023 <- mfit_aug_test %>%
+  filter(country == "United States" & year == 2023)
+df_log_2023 <- mfit_aug_log_test %>%
+  filter(country == "United States" & year == 2023)
+
+# actual US GDP in 2016/2023 
+us_gdp_2016 <- df_2016 %>%
+  pull(series_value) %>%
+  mean()
+us_gdp_2023 <- df_2023 %>%
+  pull(series_value) %>%
+  mean()
+
+# predicted US GDP in 2016 
+us_gdp_raw_2016 <- df_2016 %>%
+  pull(.pred) %>%
+  mean()
+
+us_gdp_log_2016 <- df_log_2016 %>%
+  pull(.pred) %>%
+  mean() %>%
+  exp()
+
+# predicted US GDP in 2023 
+us_gdp_raw_2023 <- df_2023 %>%
+  pull(.pred) %>%
+  mean()
+
+us_gdp_log_2023 <- df_log_2023 %>%
+  pull(.pred) %>%
+  mean() %>%
+  exp()
+```
+The GDP of the United States in 2016 was \$`r us_gdp_2016`. The Log Model predicted the GDP, when converted, would be \$`r us_gdp_log_2016`. The Raw Model predicted the GDP would be \$`r us_gdp_raw_2016`. The GDP in the United States in 2023 was \$`r us_gdp_2023`. The Log Model predicted the GDP, when converted, would be \$`r us_gdp_log_2023`. The Raw Model predicted the GDP would be \$`r us_gdp_raw_2023`. 
+
+Based on how the models were structured, trained, and tested, I think it is clear that energy production and technology growth has positively impacted GDP. Given the current economic and socio-political climate, this may not be the case sooner rather than later. 
+
 
 # Recommendations
 
-A prediction or recommendation for the person with the problem, based on your results, and how certain you are of it.
+There is only a limited number of years that the models can be trained and tested on. It is recommended that more data needs to be collected and different datasets need to be used instead of or with the current existing data. 
+
+From this, it is also recommended that further testing is conducted to ensure that the models are behaving as expected. While log-transformed models can be better over raw valued models (as they can be affected by data volatility), it is unclear with the current models if either model is definitively better.   
 
 # Limitations
 
 ### Data Reliability
 
-As mentioned in our previous project, the data found in the IEA dataset (which is used for information related to energy production and consumption) may not be entirely reliable. The numbers that appear in the dataset are reported directly by national governments, who may have incentive to lie about these number for domestic or international political reasons.
+The energy data found in the IEA dataset may not be reliable because the it is reported directly from national governments, who may have incentive to lie about these number for domestic or international political reasons. A similar problem occurs with the WBG and OECD. The Stanford figures represent aggregated of data that is not directly accessible to the public. 
 
 ### Model Limitations
 
